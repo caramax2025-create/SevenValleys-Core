@@ -26,6 +26,7 @@ SevenValleys-Core 源码与修改说明（GPL-2.0-only 合规随附文件）
 2026-12-20  src/lib/gui/MainWindow.cpp               重试与手动重新打开确认框时补回本次会话 manifest
 2026-12-22  src/lib/gui/core/CoreProcess.cpp         修复服务端停止后无法再启动（统一超时兜底 kill + 状态复位，修复 adopt 路径 IPC 残留）
 2026-12-23  CloudAuthClient.cpp / 公开仓库清洗         云端端点、公钥与本地凭证混淆密钥改为编译期宏注入（默认空值），移除本机构建生成文件
+2026-12-23  src/lib/gui/transfer/FileTransfer.cpp      局域网文件通道显式 setProxy(NoProxy)，避免 Qt6 继承系统代理导致 "The proxy type is invalid for this operation"
 
 构建方式
 --------

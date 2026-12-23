@@ -23,6 +23,7 @@
 #include <QJsonObject>
 #include <QLocale>
 #include <QMessageBox>
+#include <QNetworkProxy>
 #include <QPointer>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -379,6 +380,11 @@ bool FileTransfer::start(quint16 port)
     return m_server->isListening();
 
   m_server = new QTcpServer(this);
+  // 七谷修复：文件传输是局域网直连，禁止继承 Windows 系统代理。
+  // Qt6 默认 DefaultProxy 会读取系统代理（如 127.0.0.1:7897），
+  // 当代理类型不支持原始 TCP 时，connectToHost 会在本地直接报
+  // "The proxy type is invalid for this operation"，文件一个字节都发不出去。
+  m_server->setProxy(QNetworkProxy::NoProxy);
   if (!m_server->listen(QHostAddress::Any, port)) {
     qWarning("file transfer: cannot listen on %u: %s", port, qPrintable(m_server->errorString()));
     m_server->deleteLater();
@@ -440,6 +446,8 @@ void FileTransfer::sendFiles(const QStringList &paths, const QString &host, quin
 
   for (const auto &entry : entries) {
     auto *socket = new QTcpSocket(this);
+    // 局域网文件通道直连，必须显式关闭代理（须在 connectToHost 之前）
+    socket->setProxy(QNetworkProxy::NoProxy);
     auto *state = new SendState;
 
     QFile *file = new QFile(entry.abs);
@@ -572,6 +580,7 @@ void FileTransfer::onNewConnection()
 {
   while (m_server && m_server->hasPendingConnections()) {
     auto *socket = m_server->nextPendingConnection();
+    socket->setProxy(QNetworkProxy::NoProxy);
     auto *state = new RecvState;
     m_receivers.insert(socket, state);
 
