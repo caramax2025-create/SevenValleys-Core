@@ -357,6 +357,8 @@ MainWindow::MainWindow()
   m_fileTransfer.start();
   connect(&m_fileTransfer, &FileTransfer::sendFinished, this, [this](bool ok, const QString &message) {
     m_logDock->appendLine(ok ? QStringLiteral("[文件] %1").arg(message) : QStringLiteral("[文件] 失败：%1").arg(message));
+    if (ok)
+      showTickerMessage(QStringLiteral("✓ 文件发送成功：%1").arg(message));
     // 发送成功不再弹右下角气泡：文件已经在路上，提示多余；失败才提醒。
     // V3.55：底层 socket 的原始错误（如「连接被拒绝」）含义模糊，包装成明确可操作的中文提示，
     // 并附上技术原因，避免用户误以为是账号或软件本身出问题。
@@ -370,6 +372,7 @@ MainWindow::MainWindow()
     const auto name = QFileInfo(path).fileName();
     appendFileLog(QStringLiteral("received: %1").arg(path));
     m_logDock->appendLine(QStringLiteral("[文件] 已接收 %1").arg(path));
+    showTickerMessage(QStringLiteral("✓ 已接收文件：%1").arg(name));
     // 接收完成不弹气泡：文件已经在桌面/接收目录里，右下角提示是多余干扰
   });
   connect(&m_fileTransfer, &FileTransfer::clipFilesReady, this, [this](const QStringList &paths) {
@@ -2736,6 +2739,28 @@ void MainWindow::setupDashboard()
   ui->widgetModeOptions->setFixedHeight(48);
   cl->addWidget(ui->widgetModeOptions);
 
+  // 消息滚动提示条：替代阻塞式「已连接」弹窗，连接/传输事件以跑马灯形式在界面内滚动提示
+  m_tickerBar = new QFrame(content);
+  m_tickerBar->setObjectName(QStringLiteral("tickerBar"));
+  m_tickerBar->setFixedHeight(34);
+  m_tickerBar->setAttribute(Qt::WA_StyledBackground, true);
+  m_tickerBar->setStyleSheet(QStringLiteral(
+      "QFrame#tickerBar{"
+      "  background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+      "    stop:0 rgba(38,196,214,0.24),stop:1 rgba(20,52,78,0.62));"
+      "  border:1px solid rgba(77,208,225,0.45);border-radius:8px;}"
+  ));
+  m_tickerLabel = new QLabel(m_tickerBar);
+  m_tickerLabel->setObjectName(QStringLiteral("tickerText"));
+  m_tickerLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+  m_tickerLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+  m_tickerLabel->setStyleSheet(QStringLiteral(
+      "QLabel#tickerText{color:#B6F5F2;font-size:13px;font-weight:600;background:transparent;}"
+  ));
+  m_tickerBar->hide();
+  m_tickerTimer = new QTimer(this);
+  connect(m_tickerTimer, &QTimer::timeout, this, &MainWindow::tickTicker);
+
   auto mkMetric = [](const QString &glyph, const QString &key, const QString &val, QWidget *parent) {
     auto *box = new QWidget(parent);
     auto *h = new QHBoxLayout(box);
@@ -4201,12 +4226,50 @@ void MainWindow::closeEvent(QCloseEvent *event)
   QApplication::quit();
 }
 
+void MainWindow::showTickerMessage(const QString &text)
+{
+  if (!m_tickerBar || !m_tickerLabel || !m_tickerTimer || text.trimmed().isEmpty())
+    return;
+  m_tickerQueue.append(text);
+  if (!m_tickerTimer->isActive()) {
+    const QString msg = m_tickerQueue.takeFirst();
+    m_tickerLabel->setText(msg);
+    m_tickerLabel->adjustSize();
+    m_tickerX = m_tickerBar->width();
+    m_tickerLabel->move(m_tickerX, (m_tickerBar->height() - m_tickerLabel->height()) / 2);
+    m_tickerBar->show();
+    m_tickerTimer->start(30);
+  }
+}
+
+void MainWindow::tickTicker()
+{
+  if (!m_tickerBar || !m_tickerLabel)
+    return;
+  m_tickerX -= 2;
+  m_tickerLabel->move(m_tickerX, (m_tickerBar->height() - m_tickerLabel->height()) / 2);
+  if (m_tickerX + m_tickerLabel->width() >= 6)
+    return;
+  if (m_tickerQueue.isEmpty()) {
+    m_tickerTimer->stop();
+    m_tickerBar->hide();
+    return;
+  }
+  const QString msg = m_tickerQueue.takeFirst();
+  m_tickerLabel->setText(msg);
+  m_tickerLabel->adjustSize();
+  m_tickerX = m_tickerBar->width();
+  m_tickerLabel->move(m_tickerX, (m_tickerBar->height() - m_tickerLabel->height()) / 2);
+}
+
 void MainWindow::showFirstConnectedMessage()
 {
-  if (Settings::value(Settings::Gui::ShownFirstConnectedMessage).toBool())
-    return;
-  Settings::setValue(Settings::Gui::ShownFirstConnectedMessage, true);
-  messages::showFirstConnectedMessage(this);
+  // 不再弹模态窗口：每次连接成功都通过界面内滚动提示条告知，不打断操作
+  const bool isServer = (m_coreProcess.mode() == CoreMode::Server);
+  const QString detail = isServer
+      ? QStringLiteral("已连接成功：对端电脑已接入，现在可以跨屏操作、复制粘贴文字和文件。")
+      : QStringLiteral("已连接成功：已接入主控电脑，现在可以跨屏操作、复制粘贴文字和文件。");
+  showTickerMessage(QStringLiteral("✓ ") + detail);
 }
 
 void MainWindow::updateStatus()
@@ -4232,7 +4295,7 @@ void MainWindow::coreProcessStateChanged(ProcessState state)
     if (m_coreProcess.mode() == CoreMode::Server &&
         !Settings::value(Settings::Gui::ShownServerFirstStartMessage).toBool()) {
       qDebug() << "starting core server for first time";
-      messages::showFirstServerStartMessage(this);
+      showTickerMessage(QStringLiteral("✓ 服务端已启动，等待对端电脑接入…"));
       Settings::setValue(Settings::Gui::ShownServerFirstStartMessage, true);
     }
   }

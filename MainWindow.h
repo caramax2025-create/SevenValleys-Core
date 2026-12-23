@@ -183,6 +183,8 @@ private:
   void restoreWindow();
   void setupControls();
   void showFirstConnectedMessage();
+  void showTickerMessage(const QString &text);
+  void tickTicker();
   void updateStatus();
   void showAndActivate();
   void showHostNameEditor();
@@ -292,6 +294,12 @@ private:
   QLabel *m_receiveSub = nullptr;
   QLabel *m_tileEdgeSub = nullptr;
   QLabel *m_tileAutoSub = nullptr;
+  // 界面内消息滚动提示条（替代阻塞式「已连接」弹窗）
+  QWidget *m_tickerBar = nullptr;
+  QLabel *m_tickerLabel = nullptr;
+  QTimer *m_tickerTimer = nullptr;
+  QStringList m_tickerQueue;
+  int m_tickerX = 0;
   QPushButton *m_btnReceive = nullptr;
   QListWidget *m_txList = nullptr;
   QHash<QString, QListWidgetItem *> m_txRows;

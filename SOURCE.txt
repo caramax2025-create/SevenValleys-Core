@@ -27,6 +27,8 @@ SevenValleys-Core 源码与修改说明（GPL-2.0-only 合规随附文件）
 2026-12-22  src/lib/gui/core/CoreProcess.cpp         修复服务端停止后无法再启动（统一超时兜底 kill + 状态复位，修复 adopt 路径 IPC 残留）
 2026-12-23  CloudAuthClient.cpp / 公开仓库清洗         云端端点、公钥与本地凭证混淆密钥改为编译期宏注入（默认空值），移除本机构建生成文件
 2026-12-23  src/lib/gui/transfer/FileTransfer.cpp      局域网文件通道显式 setProxy(NoProxy)，避免 Qt6 继承系统代理导致 "The proxy type is invalid for this operation"
+2026-12-23  src/lib/gui/MainWindow.cpp / MainWindow.h  连接与传输提示改为界面内滚动消息条，取消阻塞式「已连接」弹窗
+2026-12-23  src/lib/gui/dialogs/FingerprintDialog.cpp  指纹确认默认选中「是」，5 秒倒计时自动信任（可提前点「否」取消）
 
 构建方式
 --------

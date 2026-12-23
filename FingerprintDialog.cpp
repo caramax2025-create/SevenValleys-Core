@@ -12,6 +12,7 @@
 #include <QFont>
 #include <QLabel>
 #include <QPushButton>
+#include <QTimer>
 #include <QVBoxLayout>
 
 FingerprintDialog::FingerprintDialog(
@@ -69,9 +70,30 @@ FingerprintDialog::FingerprintDialog(
 
     m_buttonBox->addButton(QDialogButtonBox::Yes);
     m_buttonBox->addButton(QDialogButtonBox::No);
-    m_buttonBox->button(QDialogButtonBox::No)->setFocus();
-    connect(m_buttonBox->button(QDialogButtonBox::No), &QPushButton::clicked, this, &QDialog::reject);
-    connect(m_buttonBox->button(QDialogButtonBox::Yes), &QPushButton::clicked, this, &QDialog::accept);
+    auto *yesBtn = m_buttonBox->button(QDialogButtonBox::Yes);
+    auto *noBtn = m_buttonBox->button(QDialogButtonBox::No);
+    yesBtn->setDefault(true);
+    yesBtn->setFocus();
+    connect(noBtn, &QPushButton::clicked, this, &QDialog::reject);
+    connect(yesBtn, &QPushButton::clicked, this, &QDialog::accept);
+
+    // 默认信任：5 秒倒计时后自动确认；倒计时内可随时点「是」或「否」提前决定
+    auto *autoTimer = new QTimer(this);
+    int left = 5;
+    const auto setCountdownText = [yesBtn](int seconds) {
+      yesBtn->setText(QStringLiteral("是 (%1 秒后自动信任)").arg(seconds));
+    };
+    setCountdownText(left);
+    connect(autoTimer, &QTimer::timeout, this, [this, autoTimer, setCountdownText, left]() mutable {
+      --left;
+      if (left <= 0) {
+        autoTimer->stop();
+        accept();
+      } else {
+        setCountdownText(left);
+      }
+    });
+    autoTimer->start(1000);
   }
 
   updateModeButton(false);
