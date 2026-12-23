@@ -1,0 +1,126 @@
+<CPackWiXPatch>
+  <CPackWiXFragment Id="CM_CP_SevenValleys_daemon.exe">
+    <ServiceInstall
+      Id="ServiceInstall"
+      Name="SevenValleys"
+      DisplayName="Seven Valleys"
+      Description="Seven Valleys - Keyboard and mouse sharing on secure desktops (UAC prompts, login screen, etc)."
+      ErrorControl="normal"
+      Start="auto"
+      Type="ownProcess">
+      <util:ServiceConfig
+        ResetPeriodInDays="1"
+        RestartServiceDelayInSeconds="1"
+        FirstFailureActionType="restart"
+        SecondFailureActionType="restart"
+        ThirdFailureActionType="none"
+      />
+    </ServiceInstall>
+    <ServiceControl Id="ServiceControl" Name="SevenValleys" Remove="uninstall" Start="install" Stop="both"/>
+    <RemoveFile Id="RmOldLog" On="install" Name="SevenValleys-daemon.log"/>
+  </CPackWiXFragment>
+
+  <!--
+    防火墙例外不再由安装器写入：部分机器上 Windows Firewall 服务被安全软件接管，
+    Wix 的 FirewallException 失败会被 MSI 视为致命错误并整体回滚（1603）。
+    首次运行程序监听端口时，系统会弹出"允许访问网络"提示，由用户放行即可。
+  -->
+
+  <CPackWiXFragment Id="CM_CP_SevenValleys.exe">
+    <Shortcut
+      Id="DesktopShortcut"
+      Directory="DesktopFolder"
+      Name="Seven Valleys"
+      Description="Seven Valleys - Keyboard and mouse sharing"
+      Target="[INSTALL_ROOT]SevenValleys.exe"
+      WorkingDirectory="INSTALL_ROOT" />
+  </CPackWiXFragment>
+
+  <CPackWiXFragment Id="#PRODUCT">
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Property Id="VC_REDIST_INSTALLED">
+      <RegistrySearch
+        Id="FindVCRedist"
+        Root="HKLM"
+        Key="SOFTWARE\Microsoft\VisualStudio\@REQUIRED_MSVC_RUNTIME_MAJOR@.0\VC\Runtimes\@BUILD_ARCHITECTURE@"
+        Name="Installed"
+        Type="raw" />
+    </Property>
+
+    <Binary Id="CustomDLL" SourceFile="@CMAKE_CURRENT_BINARY_DIR@/wix-custom.dll" />
+
+    <!--
+      Close any running processes before file replacement so the
+      installer does not have to schedule files for replace-on-reboot.
+      Legacy names (deskflow.exe, deskflow-core.exe, deskflow-server.exe,
+      deskflow-client.exe) are still listed so upgrades from older installs
+      also complete without prompting for a reboot.
+    -->
+    <util:CloseApplication
+      Id="CloseSevenValleysGui"
+      Target="SevenValleys.exe"
+      CloseMessage="yes"
+      RebootPrompt="no"
+      TerminateProcess="10" />
+    <util:CloseApplication
+      Id="CloseSevenValleysCore"
+      Target="SevenValleys-core.exe"
+      CloseMessage="yes"
+      RebootPrompt="no"
+      TerminateProcess="10" />
+    <util:CloseApplication
+      Id="CloseLegacyGui"
+      Target="deskflow.exe"
+      CloseMessage="yes"
+      RebootPrompt="no"
+      TerminateProcess="10" />
+    <util:CloseApplication
+      Id="CloseLegacyCore"
+      Target="deskflow-core.exe"
+      CloseMessage="yes"
+      RebootPrompt="no"
+      TerminateProcess="10" />
+    <util:CloseApplication
+      Id="CloseDeskflowServer"
+      Target="deskflow-server.exe"
+      CloseMessage="yes"
+      RebootPrompt="no"
+      TerminateProcess="10" />
+    <util:CloseApplication
+      Id="CloseDeskflowClient"
+      Target="deskflow-client.exe"
+      CloseMessage="yes"
+      RebootPrompt="no"
+      TerminateProcess="10" />
+
+    <UI>
+       <Publish Dialog="ExitDialog"
+           Control="Finish"
+           Event="DoAction"
+           Value="RunSevenValleys"
+           Condition= "WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" />
+       <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+       <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Run Seven Valleys when finished" />
+    </UI>
+    <CustomAction
+      Id="CheckVCRedist"
+      BinaryRef="CustomDLL"
+      DllEntry="CheckVCRedist"
+      Execute="immediate" />
+
+    <!-- 运行库已随包安装（app-local），不再阻断安装 -->
+    <CustomAction
+      Id="ShowVCRedistError"
+      Error="Microsoft Visual C++ Redistributable is required. This should not appear because the runtime is bundled with the installer." />
+
+    <CustomAction
+      Id="RunSevenValleys"
+      ExeCommand="[INSTALL_ROOT]SevenValleys.exe"
+      Directory="INSTALL_ROOT"
+      Execute="immediate"
+      Impersonate="yes"
+      Return="asyncNoWait" />
+
+  </CPackWiXFragment>
+</CPackWiXPatch>

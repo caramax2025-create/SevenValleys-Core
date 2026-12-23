@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: (C) 2025 Chris Rizzitello <sithlord48@gmail.com>
+# SPDX-License-Identifier: MIT
+
+if(CPACK_GENERATOR MATCHES 7Z|ZIP)
+  string(REPLACE " " "*" _TEMP_LIST "@CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS@")
+  set(${PORTABLE_LIBS} "")
+  foreach(ITEM ${_TEMP_LIST})
+    string(REPLACE "*" " " _ITEM ${ITEM})
+    file(COPY ${_ITEM} DESTINATION ${CPACK_TEMPORARY_INSTALL_DIRECTORY})
+  endforeach()
+  # 便携标记放在程序根目录：存在即以桌面模式运行（不依赖 Windows 后台服务）。
+  # 内容严格为 "1"，无换行；配置本身不放在包内，仍走用户 Roaming 目录。
+  file(WRITE ${CPACK_TEMPORARY_INSTALL_DIRECTORY}/portable.dat "1")
+  file(REMOVE ${CPACK_TEMPORARY_INSTALL_DIRECTORY}/SevenValleys-daemon.exe)
+  file(WRITE ${CPACK_TEMPORARY_INSTALL_DIRECTORY}/README.txt
+" Portable Deskflow: @CMAKE_PROJECT_VERSION@
+
+  The portable.dat marker in this folder makes the client run in desktop mode (no Windows background service needed).
+  Settings are still stored in the user's Roaming directory, not in this folder.
+  The portable version does not include the daemon, so the client will not work at UAC prompts or the login screen.
+")
+endif()

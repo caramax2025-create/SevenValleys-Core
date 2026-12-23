@@ -1,0 +1,44 @@
+SevenValleys-Core 源码与修改说明（GPL-2.0-only 合规随附文件）
+============================================================
+本文件随 SevenValleys-Core 二进制分发提供，履行 GPL-2.0-only 第 3 条源码义务。
+获取完整对应源码：本仓库（sv-crosscore）全部源码 + 构建脚本 + 本 SOURCE.txt。
+
+基础来源
+--------
+- 上游项目：Deskflow（GPL-2.0-only + OpenSSL 例外），本仓库为其衍生作品。
+- 内核可执行文件：SevenValleys-core.exe / SevenValleys-daemon.exe
+- 许可：GPL-2.0-only，附 OpenSSL 例外（见 LICENSE 与 LICENSES/LicenseRef-OpenSSL-Exception.txt）。
+- Qt 6.9.3：LGPLv3-only，动态链接，未修改 Qt 源码（见 LICENSES/Qt-LGPLv3.txt）。
+
+本衍生版本的修改内容（相对上游 / 历史基线）
+--------------------------------------------
+日期        文件 / 范围                              修改内容
+----------  ---------------------------------------  ------------------------------------------
+2026-12-12  src/lib/deskflow/ipc/CoreIpcV1Server.*   新增 IPC v1 服务端（JSON-Lines，token 鉴权）
+2026-12-12  src/lib/deskflow/ipc/ 及 docs/           IPC v1：状态/事件/日志订阅/停止，8 命令白名单
+2026-12-14  src/lib/gui/MainWindow.cpp               修复"启动按钮无法停止"（onToggleCoreClicked 单一槽）
+2026-12-15  src/  强制升级相关                       强制升级能力（manifest 灰度字段暂不下发）
+2026-12-16  docs/IPC-v1-协议与许可边界.md            固化对外唯一契约与五条许可红线
+2026-12-17  docs/ipc.md                              IPC v1 对外契约导出（从唯一权威文档导出，不含内核代码）
+2026-12-17  docs/归档_契约命名差异对照表_20261217.md  旧命名作废裁定归档
+2026-12-17  src/lib/gui/MainWindow.cpp.bak2          删除复制痕迹（本基线中已不存在）
+2026-12-20  src/lib/gui/updater/UpdaterController.*  新增带 manifest 的 prepareConfirm，修复失败后重试使用空 packageUrl
+2026-12-20  src/lib/gui/MainWindow.cpp               重试与手动重新打开确认框时补回本次会话 manifest
+2026-12-22  src/lib/gui/core/CoreProcess.cpp         修复服务端停止后无法再启动（统一超时兜底 kill + 状态复位，修复 adopt 路径 IPC 残留）
+2026-12-23  CloudAuthClient.cpp / 公开仓库清洗         云端端点、公钥与本地凭证混淆密钥改为编译期宏注入（默认空值），移除本机构建生成文件
+
+构建方式
+--------
+Windows x64 / MSVC 2022 / Qt 6.9.3：
+  1. 安装 Visual Studio 2022 Build Tools（C++ 工作负荷 + CMake）
+  2. 安装 Qt 6.9.3（MSVC 2022 64-bit），默认路径 D:\Program Files\Qt\6.9.3\msvc2022_64
+  3. 在源码根目录执行： .\构建.ps1
+  产出 dist\ 下的便携 ZIP（含 core/daemon 二进制）
+
+再分发声明
+----------
+接收者可依 GPL-2.0-only 自由再分发本内核源码与二进制，无需额外授权；
+本 SOURCE.txt 与 LICENSE/LICENSES 必须随二进制一同提供。
+付费 / 账号 / VIP / 远程运维等增值逻辑均在独立闭源仓库（sv-console）或云端，
+不在本 GPL 内核仓库内；云端端点、公钥与凭证混淆密钥由内部构建期宏注入，
+本公开源码默认不附带任何真实云端地址、公钥或密钥配置。
